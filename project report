@@ -1,0 +1,161 @@
+---
+
+# 1. Title Page
+
+**Title:** Design and Implementation of an End-to-End Compiler for a Custom Domain-Specific Language (DSL)  
+**Course:** Compiler Design  
+**Code:** 21CSS303J  
+**Student Name:** __________________  
+**Register Number:** __________________  
+**Department:** Computer Science and Engineering  
+**Institution:** __________________  
+**Faculty:** __________________  
+**Submission Date:** __________________  
+
+---
+
+# 2. Abstract
+This comprehensive report details the exhaustive design and implementation lifecycle of an end-to-end compiler for a custom Domain-Specific Language (DSL) denoted as **ToyLang**. Traditional programming languages are generalized to handle any computational task, which often introduces massive overhead. A DSL narrows this scope to highly specific domains, optimizing both syntax and performance. 
+
+The primary objective of this project was to establish a fully functional compilation pipeline—from raw high-level human-readable source code directly hardware-executable machine instructions. Built natively using Python, the compiler bridges theoretical computer science paradigms with modern infrastructure. The compilation flow strictly adheres to standard compiler architecture: utilizing a regular-expression-driven Lexical Analyzer (Lexer) for tokenization, a custom-built Recursive-Descent Syntax Analyzer (Parser) to construct an Abstract Syntax Tree (AST), and an advanced code-generation backend relying on the **LLVM (Low Level Virtual Machine)** compiler infrastructure. By leveraging the `llvmlite` API bindings, the compiler efficiently translates the abstract syntax down into Single Static Assignment (SSA) Intermediate Representation (IR), which guarantees natively optimized Just-In-Time (JIT) execution and the active emission of hardware-specific binary object files.
+
+# 3. Introduction
+A compiler is a cornerstone mechanism bridging the cognitive gap between human logic and binary hardware architecture. Throughout decades of structural evolution, modern compilers have modularized heavily into discrete operational blocks: frontends, optimizers, and backends. While languages like C++, Rust, and Java utilize these architectures dynamically, constructing a customized compiler from scratch remains an incredibly intricate undertaking.
+
+The motivation for this project stems from the necessity to understand low-level translation paradigms, memory utilization, and syntax evaluation workflows. **ToyLang** was conceptualized as a procedural, imperative, and statically-typed scripting language. Designing ToyLang allowed for the exploration of complex data-flow topologies. Instead of building an isolated simulator, this project tackles true integration by linking the analytical frontend structure to the industrial-grade **LLVM** backend framework. LLVM simplifies machine-specific targeting, allowing the compiler to natively target multiple OS architectures (Windows, Linux, macOS) seamlessly without needing to manually map byte-operations for x86 or ARM architectures.
+
+# 4. Problem Statement
+**Primary Objective:** To design and engineer an End-to-End Compiler mapping a custom Domain-Specific Language directly into an executing binary environment. 
+
+This core goal necessitates circumventing several critical design challenges:
+1. **Handling Structural Ambiguity:** Designing a mathematically deterministic grammar structure that prevents syntax collision during reading.
+2. **Abstract Symbol Mapping:** Ensuring variable declarations, external function bindings, and return types are rigorously validated and stored in memory.
+3. **Machine Code Translation:** Overcoming the complexity of CPU-specific registers by creating an Intermediate Representation (IR) bridge using the `llvmlite` execution engine.
+4. **Execution Safety & Emission:** Creating a pipeline that natively evaluates code in memory (JIT compilation) whilst parallelly emitting a valid `.obj` or `.o` object format intended for static linkers.
+
+# 5. System Architecture
+The overall architecture of the compiler integrates five sequentially dependent processing modules. The data actively flows linearly; failures caught within early phases (like Lexing) halt the entire compilation chain to ensure safety.
+
+```mermaid
+graph TD
+    A[Source File: example.tl] -->|String Text| B(Lexical Analyzer)
+    B -->|Token Stream| C(Syntax Analyzer / Parser)
+    C -->|Abstract Syntax Tree| D(Semantic Analysis & Code Gen)
+    D -->|LLVM IR| E(LLVM Optimization Passes)
+    E -->|Optimized IR| F{LLVM Execution Engine}
+    F -->|Target Machine Emit| G[output.obj]
+    F -->|JIT Memory Execution| H[Native Output / Console]
+```
+
+# 6. Design of the Domain-Specific Language
+The custom DSL (**ToyLang**) mimics modern structural conventions, enforcing safety through strict type annotations. The design deliberately eliminates complex garbage collection abstractions, enabling direct interaction with numerical registers.
+
+**Syntax Guidelines and Features:**
+- **Types**: Restricted to strictly typed generic primitives: `int` (32-bit integer), `float` (Double Precision), and `i8*` (byte pointers handling sequences).
+- **Control Flow**: Designed completely around block-scope architecture utilizing `{ ... }`.
+- **Function Bindings**: Strong `def` keyword usages, combined with robust implementation of C-language interoperability via `extern`.
+- **Assignment Mutation**: Scoped instances built over `let [name]: [type] = [value];`.
+
+**Formal Grammar Example (EBNF mapping):**
+```
+Program    ::= Statement*
+Statement  ::= ExternDecl | FunctionDef | VarDecl | ReturnStmt
+VarDecl    ::= "let" IDENTIFIER ":" TYPE "=" Expression ";"
+Expression ::= Term (("+"|"-") Term)*
+```
+
+**Implementation Example:**
+```rust
+extern printf(format: i8*, val: int) -> int;
+
+def main() -> int {
+    let a: int = 10;
+    let b: int = 20;
+    let result: int = a + b * 2;
+    printf("Result is: %d\n", result);
+    return 0;
+}
+```
+
+# 7. Lexical Analysis
+Lexical Analysis (Scanning) acts as the compiler's initial filter. The `lexer.py` module evaluates raw strings character by character and groups sequences of characters into structured objects defined as **Tokens**. 
+
+**Implementation Details:**
+- Designed around Finite Automata mapping principles.
+- Supported entirely using Python's sequential Regular Expressions (`re` library).
+- Iteratively scans the line: matches operators `==, !=, +, -`, captures numeric values explicitly tracking decimal placements, and strips arbitrary whitespace/document comments to avoid computational overhead.
+- Generates an encapsulated logic sequence:  `Token(LET, 'let') -> Token(IDENTIFIER, 'a') -> Token(PUNCTUATION, ':') -> Token(TYPE, 'int') ...`
+
+# 8. Syntax Analysis
+The Syntax Analyzer (Parser) organizes the linear stream of tokens into a mathematically rigid Abstract Syntax Tree (AST). The `parser.py` logic natively relies on the **Top-Down Recursive Descent** algorithm approach. 
+
+**Parser Design Patterns:**
+- Implements predictive lookahead techniques via internal pointer arrays (`self.current_token`).
+- Operates functions structurally reflecting the EBNF grammar context (`parse_expression()`, `parse_statement()`).
+- Recursion gracefully descends downwards handling Operational Order of Precedence correctly; `parse_multiplicative` operates with priority nested strictly inside `parse_additive`. 
+- Yields highly deterministic data components located inside `ast_nodes.py`:
+  - `BinaryOpNode(left: ASTNode, op: str, right: ASTNode)`
+  - `FunctionDefNode(...)`
+
+# 9. Semantic Analysis
+Semantic operations bypass structural syntax checks to enforce actual logical correctness. During AST node generation, we apply contextual awareness:
+- **Symbol Table Construction:** Handled seamlessly by `var_symtab` scoping dictionaries. It mandates variable registrations and throws immediate runtime blockades upon identifying undeclared usage traces.
+- **Type Casting Validations:** Natively observes interactions linking differing register types natively (Float Operations combined with Integer Assignments) guaranteeing dynamic hardware castings (`sitofp`, `fptosi`).
+
+# 10. Intermediate Code Generation
+Intermediate Code Generation represents the central bridge shifting logical models into LLVM IR. Within `codegen.py`, an AST Visitor navigates nodes dynamically generating `llvmlite.ir` infrastructure.
+
+**Key Design Mechanisms:**
+- **Single Static Assignment (SSA) Generation**: IR explicitly restricts variables to being designated uniquely only once natively; our AST variables translate securely via Stack Allocation using `self.builder.alloca()`.
+- **Operations:** Converts our AST `BinaryOpNodes` directly into explicit IR functions (e.g. `fadd`, `fsub`, `mul`).
+- **Dynamic Branching**: Generating explicitly isolated basic configuration entry blocks over every newly instantiated `def` logic function path.
+- **String Constants:** Dynamically creates global isolated pointers natively referencing format strings handling implicit memory allocations smoothly for `printf`.
+
+# 11. Code Optimization
+Because the backend logic offloads safely toward the established LLVM environment platform, the compiler inherits cutting-edge Optimization Passes implicitly. When executing `target_machine.emit_object()`, native LLVM components map redundancies.
+
+Functions executed include varying algorithms evaluating Abstract Operations dynamically handling constant folding (evaluating static math blocks inside IR sequentially lowering computations), detecting dead code allocations (removing variable logic not mathematically interacted with), and translating architecture instructions scaling towards precise active OS hardware targets.
+
+# 12. Code Generation
+Translating LLVM Intermediate Representation to hardware-specific execution paths operates utilizing distinct protocols implemented dynamically in `compiler.py`:
+1. **Module Parsing:** Extracting text-based LLVM IR straight dynamically into loaded Memory Modules.
+2. **JIT Execution Backend:** Instantiating `MCJIT` executing instruction sets linking hardware pointers inside local memory logic simulating completely automated compilation responses natively matching active CPUs.
+3. **Targeted Emission:** Leveraging natively compiled triples, extracting isolated `output.obj` payload formats matching Windows PE Object format specs intended essentially for direct `.exe` static compiler linking configurations natively.
+
+# 13. Testing and Results
+Testing is deployed dynamically observing input structures natively operating via custom command line instructions `python compiler.py example.tl`.
+
+**Test Output Verification Lifecycle:**
+1. Text is Lexically verified dynamically matching AST node classes successfully mapping `a` and `b`.
+2. Mathematical Hierarchy applies resolving dynamically: `a + b * 2 ` sequentially evaluates utilizing isolated stack load instructions.
+3. `msvcrt` dynamically matches C-bindings mapping `printf` outputs onto standard terminal consoles out.
+
+**Console Results Confirmed:**
+```text
+--- Lexical Analysis ---
+--- Syntax Analysis ---
+--- Code Generation ---
+--- LLVM IR Generated ---
+; ModuleID = "main"
+declare i32 @"printf"(i8* %".1", ...)
+define i32 @"main"()
+{
+entry:
+  %"a" = alloca i32
+  store i32 10, i32* %"a"
+  ...
+}
+--- Compilation & JIT Execution ---
+--- Saved Native Object File to 'output.obj' ---
+--- Execution Finished with return code: 0 ---
+Result is: 50
+```
+
+# 14. Applications
+Deploying the custom ToyLang framework establishes crucial applications across variable paradigms:
+- **Embedded Scripting Models:** Embedding tiny JIT-execution timelines allowing developers extremely controlled low-level logical evaluation instances outside generalized large-scale languages.
+- **Mathematical Evaluation Engines:** Modifying syntax blocks extending dynamically specialized mathematical validation pipelines executing cleanly via strict SSA LLVM logic constraints automatically scaling hardware instructions properly.
+- **Compiler Construction Foundations:** An exceptionally powerful template architecture educating strictly on integration mechanisms connecting Recursive Descent models over modern LLVM backends gracefully.
+
+# 15. Conclusion
+This project heavily conceptualized, designed, and executed a fully operational End-to-End Compiler linking python architectures inherently mapping machine outputs. By rigorously navigating complex architectural domains—traversing isolated character lexical strings deeply onto logical syntax validations, handling active scope semantic checks, and bridging execution timelines securely into modern LLVM hardware outputs—we successfully transformed a rudimentary semantic concept directly into high-speed executing binaries. The resulting architecture successfully guarantees deterministic logical precision, establishes highly scalable optimization strategies natively out of the box, and highlights profound capabilities underlying localized backend implementations effectively.

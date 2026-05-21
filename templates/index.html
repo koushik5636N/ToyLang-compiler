@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ToyLang IDE - Online Compiler</title>
+    <!-- Use Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo">
+                <div class="logo-icon"></div>
+                <h1>ToyLang <span class="highlight">IDE</span></h1>
+            </div>
+            <div class="header-actions">
+                <button id="run-btn" class="primary-btn">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M8 5v14l11-7z"/></svg>
+                    Run Code
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main class="workspace">
+            <!-- Left Pane: Editor -->
+            <section class="pane editor-pane">
+                <div class="pane-header">
+                    <h2>main.tl</h2>
+                </div>
+                <div class="editor-container">
+                    <textarea id="code-editor" spellcheck="false" placeholder="Write your ToyLang code here...">extern printf(format: i8*, val: int) -> int;
+
+def main() -> int {
+    let a: int = 10;
+    let b: int = 20;
+    let result: int = a + b * 2;
+    
+    printf("Result is: %d\n", result);
+    return 0;
+}</textarea>
+                </div>
+            </section>
+
+            <!-- Right Pane: Output -->
+            <section class="pane output-pane">
+                <div class="pane-header">
+                    <h2>Terminal</h2>
+                    <div class="tabs">
+                        <button class="tab active" data-target="console">Console</button>
+                    </div>
+                </div>
+                <div class="output-container">
+                    <div id="loading" class="hidden">Compiling & Executing...</div>
+                    <pre id="console" class="tab-content active"></pre>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="/static/script.js"></script>
+</body>
+</html>
